@@ -124,7 +124,7 @@ gen_tlbx:
 	  echo "gen_tlbx: file counts:" ; \
 	  for d in doc trx_examples hdl deps; do [ -d "$$d" ] && echo "  $$d: $$(find "$$d" -type f | wc -l) files"; done ; true )
 	START=$$(date +%s) ; \
-	ML_TIMEOUT=600 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genTlbx($(INCLUDE_EXAMPLES))" ; \
+	ML_TIMEOUT=1200 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genTlbx($(INCLUDE_EXAMPLES))" ; \
 	EC=$$? ; echo "gen_tlbx: MATLAB finished in $$(( $$(date +%s) - START ))s (exit $$EC)" ; exit $$EC
 
 linter:
