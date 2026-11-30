@@ -31,6 +31,9 @@ def hdlDockerParallelBuild(branchNames, nodeLabel, dockerArgs, dockerstages) {
             node(label: nodeLabel) {
                 stage(branchName) {
                     checkout scm
+                    // Remove leftovers (partial .mltbx, bsp.prj, test/tp* Vivado projects)
+                    // from aborted runs; checkout scm keeps untracked files.
+                    sh 'git clean -ffdx && git submodule foreach --recursive git clean -ffdx'
                     sh 'git submodule update --init "+adi/+common"'
                     def img = docker.build(hdlImageName, hdlImageContext)
                     img.inside(dockerArgs) {
@@ -55,6 +58,9 @@ stage("Build Toolbox") {
 	try {
 		withEnv(['HDLBRANCH='+branchName,'LC_ALL=C.UTF-8','LANG=C.UTF-8']) {
 		    checkout scm
+		    // Remove leftovers (partial .mltbx, bsp.prj, test/tp* Vivado projects)
+		    // from aborted runs; checkout scm keeps untracked files.
+		    sh 'git clean -ffdx && git submodule foreach --recursive git clean -ffdx'
 		    sh 'git submodule update --init' 
 		    sh 'make -C ./CI/scripts build'
 		    // sh 'pip3 install -r requirements_doc.txt'
