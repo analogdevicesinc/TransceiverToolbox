@@ -87,7 +87,15 @@ test_installer:
 
 test:
 	cd ../.. ; \
-	bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "cd('test');runTests('$(BOARD)');"
+	echo "test: $$(ldd --version 2>&1 | head -n1); $$(. /etc/os-release && echo $$PRETTY_NAME)" ; \
+	echo "test: libudev: $$(ls -1 /lib/x86_64-linux-gnu/libudev.so* 2>/dev/null | tr '\n' ' ')" ; \
+	echo "test: udev libs bundled with Vivado: $$(find /opt/Xilinx/*/Vivado/lib -name 'libudev*' 2>/dev/null | tr '\n' ' ')" ; \
+	bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "cd('test');runTests('$(BOARD)');" ; \
+	EC=$$? ; \
+	for f in $$(find test -name 'hs_err_pid*.log' 2>/dev/null); do \
+		echo "===== Vivado crash log: $$f" ; head -n 200 "$$f" ; \
+	done ; \
+	exit $$EC
 
 test_streaming:
 	cd ../.. ; \
