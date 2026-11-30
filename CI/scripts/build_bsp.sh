@@ -90,7 +90,7 @@ cd ..
 cd CI
 
 # Setup
-# source /opt/Xilinx/Vivado/$VIVADO/settings64.sh
+# source "$(dirname "$0")/source_vivado.sh" $VIVADO
 
 # Pre-build IP library
 # cd hdl/library

@@ -79,8 +79,10 @@ add_libad9361:
 test_installer:
 	cd ../.. ; \
 	cp *.mltbx test/ ; \
-	cp hdl/vendor/AnalogDevices/hdlcoder_board_customization.m test/hdlcoder_board_customization_local.m ; \
-	sed -i "s/hdlcoder_board_customization/hdlcoder_board_customization_local/g" test/hdlcoder_board_customization_local.m ; \
+	if [ -d hdl ]; then \
+		cp hdl/vendor/AnalogDevices/hdlcoder_board_customization.m test/hdlcoder_board_customization_local.m ; \
+		sed -i "s/hdlcoder_board_customization/hdlcoder_board_customization_local/g" test/hdlcoder_board_customization_local.m ; \
+	fi ; \
 	bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "cd('test');runInstallerTests('$(BOARD)');"
 
 test:
