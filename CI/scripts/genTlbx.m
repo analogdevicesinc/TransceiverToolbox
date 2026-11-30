@@ -3,6 +3,9 @@ function genTlbx(examples)
 if nargin==0
     examples = 0;
 end
+logStage = @(msg) fprintf('[genTlbx %s] %s\n', ...
+    char(datetime('now','Format','HH:mm:ss')), msg);
+logStage(sprintf('start (examples=%d)', examples));
 
 % Lookup versioning info from adi.Version
 cwd = pwd;
@@ -57,6 +60,7 @@ else
     ps = [ps(:)',{'deps'}];
 end
 
+logStage(sprintf('adding paths for: %s', strjoin(ps, ', ')));
 paths = '';
 for p = ps
     pp = genpath(p{:});
@@ -74,7 +78,9 @@ if examples
 else
     outputFile = sprintf('AnalogDevices%s_noexamples_v%s',v.ToolboxName,currentVersion);
 end
+logStage(sprintf('packageToolbox -> %s.mltbx', outputFile));
 matlab.addons.toolbox.packageToolbox(projectFile,outputFile)
+logStage('packageToolbox done');
 
 delete bsp.prj
 

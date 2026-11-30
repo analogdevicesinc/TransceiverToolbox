@@ -37,7 +37,11 @@ ml_diag() {
     echo "--- environment"
     env | grep -E '^(HOME|USER|LOGNAME|TMPDIR|XDG_|DISPLAY|QT_|MW_|MATLAB)' | sort
     echo "--- process tree"
-    ps -eo pid,ppid,etime,stat,rss,args --forest 2>/dev/null | cut -c1-250
+    ps -eo pid,ppid,etime,time,stat,rss,args --forest 2>/dev/null | cut -c1-250
+    echo "--- CPU time of MATLAB processes, 20s apart (rising = working, flat = stuck)"
+    ps -C MATLAB -o pid,time,stat,wchan:32 2>/dev/null
+    sleep 20
+    ps -C MATLAB -o pid,time,stat,wchan:32 2>/dev/null
     for d in "$HOME/.MathWorks" "${XDG_RUNTIME_DIR:-/nonexistent}" /tmp/.MathWorks*; do
         [ -e "$d" ] || continue
         echo "--- files under $d"
@@ -73,9 +77,9 @@ else
 fi
 
 if [ -n "${ML_TIMEOUT:-}" ]; then
-    # Watchdog: dump diagnostics 30s before the timeout, while the hung
+    # Watchdog: dump diagnostics 60s before the timeout, while the hung
     # processes still exist.
-    DIAG_AT=$(( ML_TIMEOUT > 60 ? ML_TIMEOUT - 30 : ML_TIMEOUT / 2 ))
+    DIAG_AT=$(( ML_TIMEOUT > 90 ? ML_TIMEOUT - 60 : ML_TIMEOUT / 2 ))
     ( sleep "$DIAG_AT" && ml_diag ) &
     WATCHDOG_PID=$!
     timeout -k 60 "$ML_TIMEOUT" "$@"

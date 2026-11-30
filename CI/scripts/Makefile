@@ -116,7 +116,13 @@ lte_pa_app:
 	${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genLTEPAInstaller"
 
 gen_tlbx:
-	ML_TIMEOUT=600 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genTlbx($(INCLUDE_EXAMPLES))"
+	@echo "gen_tlbx: packaged folder sizes:" ; \
+	cd ../.. && du -sh doc trx_examples hdl deps 2>/dev/null ; \
+	echo "gen_tlbx: file counts:" ; \
+	for d in doc trx_examples hdl deps; do [ -d "$$d" ] && echo "  $$d: $$(find "$$d" -type f | wc -l) files"; done ; true
+	@START=$$(date +%s) ; \
+	ML_TIMEOUT=600 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genTlbx($(INCLUDE_EXAMPLES))" ; \
+	EC=$$? ; echo "gen_tlbx: MATLAB finished in $$(( $$(date +%s) - START ))s (exit $$EC)" ; exit $$EC
 
 linter:
 	${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "linter;exit();"
