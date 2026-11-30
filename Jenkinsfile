@@ -6,12 +6,46 @@ dockerConfig = getDockerConfig(['MATLAB','Vivado','Internal'], matlabHSPro=false
 dockerConfig.add("-e MLRELEASE=R2025b")
 dockerHost = 'docker'
 
+// CI image: Ubuntu 22.04 (Vivado 2025.1 crashes in the Ubuntu 20.04 based
+// tfcollins/hdl-ci image). Built on each agent from the ToolboxCommon
+// submodule's Dockerfile, so no registry is required; Docker layer caching
+// makes rebuilds fast.
+hdlImageName = 'adi/hdl-ci:ubuntu22.04'
+hdlImageContext = '+adi/+common/ci/docker/hdl-ci'
+
+// Same as dockerParallelBuild from tfc-lib, but runs in hdlImageName.
+def hdlDockerParallelBuild(branchNames, nodeLabel, dockerArgs, dockerstages) {
+    def tests = [:]
+    if (dockerArgs instanceof List) {
+        dockerArgs = dockerArgs.join(' ')
+    }
+    for (int j = 0; j < branchNames.size(); j++) {
+        def bn = branchNames[j]
+        def branchName = (bn instanceof String) ? bn : bn.join('_')
+        tests[branchName] = {
+            node(label: nodeLabel) {
+                stage(branchName) {
+                    checkout scm
+                    sh 'git submodule update --init "+adi/+common"'
+                    def img = docker.build(hdlImageName, hdlImageContext)
+                    img.inside(dockerArgs) {
+                        println "Running on ${env.NODE_NAME}"
+                        dockerstages(bn)
+                    }
+                    cleanWs()
+                }
+            }
+        }
+    }
+    parallel tests
+}
+
 ////////////////////////////
 
 hdlBranches = ['main','hdl_2026_r1']
 
 stage("Build Toolbox") {
-    dockerParallelBuild(hdlBranches, dockerHost, dockerConfig) { 
+    hdlDockerParallelBuild(hdlBranches, dockerHost, dockerConfig) { 
 	branchName ->
 	try {
 		withEnv(['HDLBRANCH='+branchName,'LC_ALL=C.UTF-8','LANG=C.UTF-8']) {
@@ -51,7 +85,7 @@ boardNames = [
 dockerConfig.add("-e HDLBRANCH=hdl_2026_r1")
 
 cstage("HDL Tests", "", flags) {
-    dockerParallelBuild(boardNames, dockerHost, dockerConfig) { 
+    hdlDockerParallelBuild(boardNames, dockerHost, dockerConfig) { 
         branchName ->
         withEnv(['BOARD='+branchName]) {
             cstage("Source", branchName, flags) {
@@ -128,7 +162,7 @@ node('baremetal') {
 appNames = ['lte_pa_app']
 
 cstage("Build Deployable Apps", "", flags) {
-    dockerParallelBuild(appNames, dockerHost, dockerConfig) { 
+    hdlDockerParallelBuild(appNames, dockerHost, dockerConfig) { 
         branchName ->
         withEnv(['APP='+branchName]) {
             cstage("Build DApps", branchName, flags) {
@@ -146,7 +180,7 @@ cstage("Build Deployable Apps", "", flags) {
 classNames = ['AD9361','AD9363','AD9364','AD9371','ADRV9009']
 
 cstage("Hardware Streaming Tests", "", flags) {
-    dockerParallelBuild(classNames, dockerHost, dockerConfig) { 
+    hdlDockerParallelBuild(classNames, dockerHost, dockerConfig) { 
         branchName ->
         withEnv(['HW='+branchName]) {
             local_unstash("builtSources")
