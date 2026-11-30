@@ -10,17 +10,48 @@
 # * Isolated HOME: each run gets a fresh HOME so MATLAB Service Host state
 #   (~/.MathWorks/ServiceHost) cannot collide between runs. Stale or shared
 #   endpoints caused "Expected a single MSH endpoint, but found multiple"
-#   and left MATLAB hung after exit(). Set ML_KEEP_HOME=1 to disable.
+#   and left MATLAB hung after exit(). XDG_RUNTIME_DIR and TMPDIR are also
+#   moved under the isolated HOME, because Service Host can keep endpoint
+#   state there too. Set ML_KEEP_HOME=1 to disable all of this.
 #
 # * Optional timeout: set ML_TIMEOUT=<seconds> to kill a hung command.
+#   Shortly before the timeout fires, diagnostics are printed: the process
+#   tree, the Service Host state, and the tails of MathWorks logs.
 #
 # Usage: run_matlab_ci.sh <command> [args...]
 
 if [ "${ML_KEEP_HOME:-0}" != "1" ]; then
     ML_HOME="$(mktemp -d "${TMPDIR:-/tmp}/mlhome.XXXXXX")"
     export HOME="$ML_HOME"
-    echo "Using isolated HOME=$HOME"
+    mkdir -p "$ML_HOME/xdg-runtime" "$ML_HOME/tmp"
+    chmod 700 "$ML_HOME/xdg-runtime"
+    export XDG_RUNTIME_DIR="$ML_HOME/xdg-runtime"
+    export TMPDIR="$ML_HOME/tmp"
+    echo "Using isolated HOME=$HOME (XDG_RUNTIME_DIR and TMPDIR inside it)"
 fi
+
+# Print state that helps explain a hung MATLAB. Output goes to the CI log.
+ml_diag() {
+    echo "===== run_matlab_ci diagnostics ($(date -u +%FT%TZ)) ====="
+    echo "--- uid/gid: $(id)"
+    echo "--- environment"
+    env | grep -E '^(HOME|USER|LOGNAME|TMPDIR|XDG_|DISPLAY|QT_|MW_|MATLAB)' | sort
+    echo "--- process tree"
+    ps -eo pid,ppid,etime,stat,rss,args --forest 2>/dev/null | cut -c1-250
+    for d in "$HOME/.MathWorks" "${XDG_RUNTIME_DIR:-/nonexistent}" /tmp/.MathWorks*; do
+        [ -e "$d" ] || continue
+        echo "--- files under $d"
+        find "$d" -maxdepth 6 \( -type f -o -type s -o -type l \) -printf '%TT %10s %p\n' 2>/dev/null | sort | tail -n 80
+    done
+    echo "--- newest MathWorks logs"
+    find "$HOME/.MathWorks" "${TMPDIR:-/tmp}" -type f \( -name '*.log' -o -name '*.txt' \) \
+        -mmin -120 -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 6 | cut -d' ' -f2- |
+    while read -r f; do
+        echo "----- tail $f"
+        tail -n 40 "$f" 2>/dev/null
+    done
+    echo "===== end diagnostics ====="
+}
 
 XVFB_PID=""
 if [ -z "$DISPLAY" ]; then
@@ -42,10 +73,19 @@ else
 fi
 
 if [ -n "${ML_TIMEOUT:-}" ]; then
+    # Watchdog: dump diagnostics 30s before the timeout, while the hung
+    # processes still exist.
+    DIAG_AT=$(( ML_TIMEOUT > 60 ? ML_TIMEOUT - 30 : ML_TIMEOUT / 2 ))
+    ( sleep "$DIAG_AT" && ml_diag ) &
+    WATCHDOG_PID=$!
     timeout -k 60 "$ML_TIMEOUT" "$@"
     EC=$?
+    pkill -P "$WATCHDOG_PID" 2>/dev/null
+    kill "$WATCHDOG_PID" 2>/dev/null
     if [ $EC -eq 124 ] || [ $EC -eq 137 ]; then
         echo "ERROR: command timed out after ${ML_TIMEOUT}s" >&2
+        echo "--- processes left after timeout"
+        ps -eo pid,ppid,etime,stat,args --forest 2>/dev/null | cut -c1-250
     fi
 else
     "$@"

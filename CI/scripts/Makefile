@@ -116,7 +116,7 @@ lte_pa_app:
 	${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genLTEPAInstaller"
 
 gen_tlbx:
-	ML_TIMEOUT=3600 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "genTlbx($(INCLUDE_EXAMPLES));exit();"
+	ML_TIMEOUT=600 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "genTlbx($(INCLUDE_EXAMPLES));exit();"
 
 linter:
 	${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "linter;exit();"
