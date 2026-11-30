@@ -10,6 +10,11 @@ dockerHost = 'docker'
 // tfcollins/hdl-ci image). Built on each agent from the ToolboxCommon
 // submodule's Dockerfile, so no registry is required; Docker layer caching
 // makes rebuilds fast.
+//
+// Only the Vivado-heavy HDL Tests stage uses it. The other stages stay on
+// tfcollins/hdl-ci: in the 22.04 image, gen_tlbx packaging on hdl_2026_r1
+// runs at 100% CPU for more than 20 minutes, versus a normal run on the old
+// image (cause not yet known).
 hdlImageName = 'adi/hdl-ci:ubuntu22.04'
 hdlImageContext = '+adi/+common/ci/docker/hdl-ci'
 
@@ -45,7 +50,7 @@ def hdlDockerParallelBuild(branchNames, nodeLabel, dockerArgs, dockerstages) {
 hdlBranches = ['main','hdl_2026_r1']
 
 stage("Build Toolbox") {
-    hdlDockerParallelBuild(hdlBranches, dockerHost, dockerConfig) { 
+    dockerParallelBuild(hdlBranches, dockerHost, dockerConfig) { 
 	branchName ->
 	try {
 		withEnv(['HDLBRANCH='+branchName,'LC_ALL=C.UTF-8','LANG=C.UTF-8']) {
@@ -162,7 +167,7 @@ node('baremetal') {
 appNames = ['lte_pa_app']
 
 cstage("Build Deployable Apps", "", flags) {
-    hdlDockerParallelBuild(appNames, dockerHost, dockerConfig) { 
+    dockerParallelBuild(appNames, dockerHost, dockerConfig) { 
         branchName ->
         withEnv(['APP='+branchName]) {
             cstage("Build DApps", branchName, flags) {
@@ -180,7 +185,7 @@ cstage("Build Deployable Apps", "", flags) {
 classNames = ['AD9361','AD9363','AD9364','AD9371','ADRV9009']
 
 cstage("Hardware Streaming Tests", "", flags) {
-    hdlDockerParallelBuild(classNames, dockerHost, dockerConfig) { 
+    dockerParallelBuild(classNames, dockerHost, dockerConfig) { 
         branchName ->
         withEnv(['HW='+branchName]) {
             local_unstash("builtSources")
