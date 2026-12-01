@@ -1,10 +1,19 @@
 @Library('tfc-lib@adef-ci') _
 
-flags = gitParseFlags()
-
 dockerConfig = getDockerConfig(['MATLAB','Vivado','Internal'], matlabHSPro=false)
 dockerConfig.add("-e MLRELEASE=R2025b")
 dockerHost = 'docker'
+
+// Read the commit message on a regular agent and pass it to gitParseFlags.
+// Without an argument, gitParseFlags checks out on node('master'), and the
+// shared controller executors can keep a build queued for hours.
+def commitMessage = ''
+node(dockerHost) {
+    checkout scm
+    commitMessage = sh(script: 'git log -1 --pretty=%B', returnStdout: true).trim()
+    cleanWs()
+}
+flags = gitParseFlags(commitMessage)
 
 // HDL Tests image: Ubuntu 22.04, built on each agent from the ToolboxCommon
 // submodule's Dockerfile, so no registry is required; Docker layer caching
