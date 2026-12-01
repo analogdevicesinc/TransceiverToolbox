@@ -90,6 +90,12 @@ test:
 	echo "test: $$(ldd --version 2>&1 | head -n1); $$(. /etc/os-release && echo $$PRETTY_NAME)" ; \
 	echo "test: libudev: $$(ls -1 /lib/x86_64-linux-gnu/libudev.so* 2>/dev/null | tr '\n' ' ')" ; \
 	echo "test: udev libs bundled with Vivado: $$(find /opt/Xilinx/*/Vivado/lib -name 'libudev*' 2>/dev/null | tr '\n' ' ')" ; \
+	# Vivado 2025.x child processes (launch_runs) abort with "realloc(): invalid
+	# pointer/old size" in containers unless the system libudev is preloaded.
+	if [ -e /lib/x86_64-linux-gnu/libudev.so.1 ]; then \
+		export LD_PRELOAD="/lib/x86_64-linux-gnu/libudev.so.1$${LD_PRELOAD:+ $$LD_PRELOAD}" ; \
+		echo "test: LD_PRELOAD=$$LD_PRELOAD" ; \
+	fi ; \
 	bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "cd('test');runTests('$(BOARD)');" ; \
 	EC=$$? ; \
 	for f in $$(find test -name 'hs_err_pid*.log' 2>/dev/null); do \
