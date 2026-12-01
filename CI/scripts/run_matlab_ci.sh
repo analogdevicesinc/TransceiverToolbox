@@ -14,6 +14,11 @@
 #   moved under the isolated HOME, because Service Host can keep endpoint
 #   state there too. Set ML_KEEP_HOME=1 to disable all of this.
 #
+# * libudev preload: Vivado 2025.x processes started from MATLAB (for example
+#   launch_runs during "Create Project") abort in containers with
+#   "realloc(): invalid pointer" / "Abnormal program termination (6)" unless
+#   the system libudev is preloaded. Set ML_NO_UDEV_PRELOAD=1 to disable.
+#
 # * Optional timeout: set ML_TIMEOUT=<seconds> to kill a hung command.
 #   Shortly before the timeout fires, diagnostics are printed: the process
 #   tree, the Service Host state, and the tails of MathWorks logs.
@@ -28,6 +33,15 @@ if [ "${ML_KEEP_HOME:-0}" != "1" ]; then
     export XDG_RUNTIME_DIR="$ML_HOME/xdg-runtime"
     export TMPDIR="$ML_HOME/tmp"
     echo "Using isolated HOME=$HOME (XDG_RUNTIME_DIR and TMPDIR inside it)"
+fi
+
+UDEV_LIB=/lib/x86_64-linux-gnu/libudev.so.1
+if [ "${ML_NO_UDEV_PRELOAD:-0}" != "1" ] && [ -e "$UDEV_LIB" ]; then
+    case " ${LD_PRELOAD:-} " in
+        *" $UDEV_LIB "*) ;;
+        *) export LD_PRELOAD="$UDEV_LIB${LD_PRELOAD:+ $LD_PRELOAD}" ;;
+    esac
+    echo "Using LD_PRELOAD=$LD_PRELOAD"
 fi
 
 # Print state that helps explain a hung MATLAB. Output goes to the CI log.
