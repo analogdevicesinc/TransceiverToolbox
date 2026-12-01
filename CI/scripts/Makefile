@@ -79,13 +79,23 @@ add_libad9361:
 test_installer:
 	cd ../.. ; \
 	cp *.mltbx test/ ; \
-	cp hdl/vendor/AnalogDevices/hdlcoder_board_customization.m test/hdlcoder_board_customization_local.m ; \
-	sed -i "s/hdlcoder_board_customization/hdlcoder_board_customization_local/g" test/hdlcoder_board_customization_local.m ; \
-	${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "cd('test');runInstallerTests('$(BOARD)');"
+	if [ -d hdl ]; then \
+		cp hdl/vendor/AnalogDevices/hdlcoder_board_customization.m test/hdlcoder_board_customization_local.m ; \
+		sed -i "s/hdlcoder_board_customization/hdlcoder_board_customization_local/g" test/hdlcoder_board_customization_local.m ; \
+	fi ; \
+	bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "cd('test');runInstallerTests('$(BOARD)');"
 
 test:
 	cd ../.. ; \
-	${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "cd('test');runTests('$(BOARD)');"
+	echo "test: $$(ldd --version 2>&1 | head -n1); $$(. /etc/os-release && echo $$PRETTY_NAME)" ; \
+	echo "test: libudev: $$(ls -1 /lib/x86_64-linux-gnu/libudev.so* 2>/dev/null | tr '\n' ' ')" ; \
+	echo "test: udev libs bundled with Vivado: $$(find /opt/Xilinx/*/Vivado/lib -name 'libudev*' 2>/dev/null | tr '\n' ' ')" ; \
+	bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "cd('test');runTests('$(BOARD)');" ; \
+	EC=$$? ; \
+	for f in $$(find test -name 'hs_err_pid*.log' 2>/dev/null); do \
+		echo "===== Vivado crash log: $$f" ; head -n 200 "$$f" ; \
+	done ; \
+	exit $$EC
 
 test_streaming:
 	cd ../.. ; \
@@ -114,7 +124,16 @@ lte_pa_app:
 	${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genLTEPAInstaller"
 
 gen_tlbx:
-	${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "genTlbx($(INCLUDE_EXAMPLES));exit();"
+	@# Subshell: this Makefile uses .ONESHELL, so a bare cd would leak into
+	@# the MATLAB command below, which must run from CI/scripts.
+	( cd ../.. && \
+	  echo "gen_tlbx: packaged folder sizes:" && \
+	  du -sh doc trx_examples hdl deps 2>/dev/null ; \
+	  echo "gen_tlbx: file counts:" ; \
+	  for d in doc trx_examples hdl deps; do [ -d "$$d" ] && echo "  $$d: $$(find "$$d" -type f | wc -l) files"; done ; true )
+	START=$$(date +%s) ; \
+	ML_TIMEOUT=1200 bash $(CURDIR)/run_matlab_ci.sh ${MLPATH}/$(MLRELEASE)/bin/matlab -batch "genTlbx($(INCLUDE_EXAMPLES))" ; \
+	EC=$$? ; echo "gen_tlbx: MATLAB finished in $$(( $$(date +%s) - START ))s (exit $$EC)" ; exit $$EC
 
 linter:
 	${MLPATH}/$(MLRELEASE)/bin/matlab $(MLFLAGS) -r "linter;exit();"

@@ -73,10 +73,10 @@ for f in $FILES; do
    sed -i "s/hRD\.SupportedToolVersion = .*/hRD\.SupportedToolVersion = {\'${VIVADO}\'};/" "$f"
 done
 # Update all occurances of Vivado sourcing
-FILES=$(grep -lrn . -e 'source /opt/Xilinx/Vivado/20')
+FILES=$(grep -lrnE . -e 'source /opt/Xilinx/(Vivado/)?20')
 for f in $FILES; do
    echo "Updating: $f"
-   sed -i "s/source \/opt\/Xilinx\/Vivado\/20.*/source \/opt\/Xilinx\/Vivado\/${VIVADO}\/settings64.sh/" "$f"
+   sed -i -E "s|source /opt/Xilinx/(Vivado/)?20.*|source /opt/Xilinx/${VIVADO}/Vivado/settings64.sh|" "$f"
 done
 cd ..
 
@@ -90,7 +90,7 @@ cd ..
 cd CI
 
 # Setup
-# source /opt/Xilinx/Vivado/$VIVADO/settings64.sh
+# source "$(dirname "$0")/source_vivado.sh" $VIVADO
 
 # Pre-build IP library
 # cd hdl/library
@@ -120,6 +120,15 @@ if [ -d "$TARGET" ]; then
 fi
 # Increase rx_clk period to fix timing failures for Pluto designs in R2021b
 sed -i 's/16.27/30/' hdl/projects/pluto/system_constr.xdc
+# fmcomms2/zc702 misses setup by a few ps in some Vivado 2025.1 runs. Its
+# Congestion_SpreadLogic_high strategy (chosen upstream for hold) and the
+# auto timing fix script (default phys_opt_design) do not always recover it,
+# so add an AggressiveExplore post-route phys_opt step for this design only.
+ZC702_PRJ=hdl/projects/fmcomms2/zc702/system_project.tcl
+sed -i '/^set_property strategy .* \[get_runs impl_1\]/a\
+set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs impl_1]\
+set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE AggressiveExplore [get_runs impl_1]' "$ZC702_PRJ"
+grep -q 'POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE AggressiveExplore' "$ZC702_PRJ"
 # update .mk to .prj in zc706_plddr3_dacfifo_bd.tcl & zc706_plddr3_data_offload_bd.tcl
 sed -i 's/.mk/.prj/' hdl/projects/common/zc706/zc706_plddr3_dacfifo_bd.tcl
 sed -i '10i   file copy -force $ad_hdl_dir/projects/common/zc706/zc706_plddr3_mig.mk $ad_hdl_dir/projects/common/zc706/zc706_plddr3_mig.prj' hdl/projects/common/zc706/zc706_plddr3_dacfifo_bd.tcl

@@ -31,7 +31,7 @@ Register Vivado with HDL Coder so it can drive the build. Adjust the path for yo
 
 ```matlab
 hdlsetuptoolpath('ToolName','Xilinx Vivado', ...
-    'ToolPath','/opt/Xilinx/Vivado/2025.1/bin/vivado');
+    'ToolPath','/opt/Xilinx/2025.1/Vivado/bin/vivado');
 ```
 
 ### 2. Open a model
