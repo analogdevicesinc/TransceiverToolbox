@@ -6,15 +6,14 @@ dockerConfig = getDockerConfig(['MATLAB','Vivado','Internal'], matlabHSPro=false
 dockerConfig.add("-e MLRELEASE=R2025b")
 dockerHost = 'docker'
 
-// CI image: Ubuntu 22.04 (Vivado 2025.1 crashes in the Ubuntu 20.04 based
-// tfcollins/hdl-ci image). Built on each agent from the ToolboxCommon
+// HDL Tests image: Ubuntu 22.04, built on each agent from the ToolboxCommon
 // submodule's Dockerfile, so no registry is required; Docker layer caching
-// makes rebuilds fast.
+// makes rebuilds fast. The other stages stay on tfcollins/hdl-ci.
 //
-// Only the Vivado-heavy HDL Tests stage uses it. The other stages stay on
-// tfcollins/hdl-ci: in the 22.04 image, gen_tlbx packaging on hdl_2026_r1
-// runs at 100% CPU for more than 20 minutes, versus a normal run on the old
-// image (cause not yet known).
+// Note: the Vivado 2025.1 "realloc(): invalid pointer" crashes seen at
+// launch_runs happen in both images; they are fixed by the libudev preload in
+// CI/scripts/run_matlab_ci.sh, not by this image. The slow gen_tlbx runs seen
+// earlier were caused by stale workspace files, fixed by the git clean below.
 hdlImageName = 'adi/hdl-ci:ubuntu22.04'
 hdlImageContext = '+adi/+common/ci/docker/hdl-ci'
 
