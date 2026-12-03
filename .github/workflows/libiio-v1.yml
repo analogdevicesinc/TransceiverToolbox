@@ -1,7 +1,7 @@
 name: libiio v1 bindings
 
 # Hardware-free tests of the device classes on the libiio v1 MATLAB bindings
-# (github.com/tfcollins/libiio-conv, package "iio"): adi.AD9361.Rx/Tx,
+# (github.com/tfcollinsinc/libiio-conv, package "iio"): adi.AD9361.Rx/Tx,
 # adi.Pluto.Rx/Tx, adi.FMComms5.Rx/Tx, adi.ADRV9009.Rx/ORx/Tx,
 # adi.ADRV9009ZU11EG.Rx/Tx, adi.FMComms8.Rx/Tx, adi.AD9371.Rx/ORx/Tx,
 # adi.ADRV9371.Rx/Tx and adi.ADRV9002.Rx/Tx, and adi.common.JESD204, against
@@ -11,7 +11,13 @@ name: libiio v1 bindings
 on:
   push:
     branches: [master, feat/libiio-v1-bindings]
+  # Only pull requests that can break the port: an unrelated one does not
+  # depend on the outside repository of the bindings
   pull_request:
+    paths:
+      - '\+adi/**'
+      - 'test/**'
+      - '.github/workflows/libiio-v1.yml'
   workflow_dispatch:
 
 concurrency:
@@ -41,7 +47,7 @@ jobs:
       - name: Check out the libiio v1 bindings
         uses: actions/checkout@v4
         with:
-          repository: tfcollins/libiio-conv
+          repository: tfcollinsinc/libiio-conv
           ref: ${{ env.LIBIIO_CONV_SHA }}
           path: libiio-conv
 
