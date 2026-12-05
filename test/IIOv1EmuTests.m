@@ -1285,9 +1285,9 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             % The observation receiver powers the two receivers down and
             % itself up. adrv9009.xml has the receivers up, the
             % observation receivers down with tracking off, the port
-            % OBS_TX_LO, the LO at 2.4 GHz and the AUX LO at 2.4175 GHz;
-            % the rate of the transmitter is 122.88 MHz, below the 250 MHz
-            % from which the second observation receiver stays down.
+            % OBS_TX_LO, the LO at 2.4 GHz and the AUX LO at 2.4175 GHz.
+            % Only the enabled observation channels come back up (channel
+            % 1 by default), whatever the sample rate.
             rx = adi.ADRV9009.ORx('uri', testCase.emuUri('adrv9009.xml', false, 'axi-adrv9009-rx-obs-hpc'));
             rx.SamplesPerFrame = 1024;
             rx.CenterFrequency = 2.5e9;
@@ -1301,7 +1301,7 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             testCase.verifyEqual(rx.getAttributeBool('voltage0', 'powerdown', false), true);
             testCase.verifyEqual(rx.getAttributeBool('voltage1', 'powerdown', false), true);
             testCase.verifyEqual(rx.getAttributeBool('voltage2', 'powerdown', false), false);
-            testCase.verifyEqual(rx.getAttributeBool('voltage3', 'powerdown', false), false);
+            testCase.verifyEqual(rx.getAttributeBool('voltage3', 'powerdown', false), true);
             testCase.verifyEqual(rx.getAttributeBool('voltage2', 'quadrature_tracking_en', false), true);
             testCase.verifyEqual(rx.getAttributeLongLong('altvoltage1', 'frequency', true), int64(2600000000));
             testCase.verifyEqual(rx.getAttributeLongLong('altvoltage0', 'frequency', true), int64(2500000000));
