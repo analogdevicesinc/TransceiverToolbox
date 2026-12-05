@@ -29,7 +29,7 @@ classdef (Abstract, Hidden = true) Base < adi.ADRV9009.Base
             obj.CenterFrequencyChipB = value;
             if obj.ConnectedToDevice
                 id = 'altvoltage0';
-                obj.setAttributeLongLong(id, 'frequency', value, true);
+                obj.setAttributeLongLong(id, 'frequency', value, true, 10, obj.iioDevChipB);
             end
         end
 
@@ -40,6 +40,17 @@ classdef (Abstract, Hidden = true) Base < adi.ADRV9009.Base
 
         function icon = getIconImpl(obj)
             icon = sprintf(['ADRV9009ZU11EG ', obj.Type]);
+        end
+
+    end
+
+    methods (Hidden, Access = {?handle})
+
+        function status = configureChanBuffers(obj)
+            % The second transceiver is looked up at every setup, with
+            % SkipInit too: the set methods of its properties write to it
+            obj.iioDevChipB = getDev(obj, obj.phyDevNameChipB);
+            status = configureChanBuffers@adi.ADRV9009.Base(obj);
         end
 
     end
