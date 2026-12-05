@@ -50,6 +50,10 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
     %                      transceivers adrv9009-phy-c and adrv9009-phy-d,
     %                      the names adi.FMComms8.Rx/Tx look for.
     %     fmcomms5.xml     FMComms5 (two AD9361), for adi.FMComms5.Rx/Tx
+    %     hopper.xml       Not from pyadi-iio: the device axi-hopper with
+    %                      the five attributes of its driver
+    %                      (trx_examples/targeting/frequency-hopping/
+    %                      hopper.patch), for FrequencyHopper of that example
     %
     %   The values that the tests expect of a device that was not written
     %   to are the values of these XML files.
@@ -205,6 +209,13 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             uri = testCase.emuContext('fmcomms5.xml', ...
                 'filter_fir_en" value="1"', 'filter_fir_en" value="0"');
             testCase.writeRamp(rxDevice, 0);
+        end
+
+        function useFrequencyHopperExample(testCase)
+            % FrequencyHopper is a class of the example, not of +adi
+            import matlab.unittest.fixtures.PathFixture
+            testCase.applyFixture(PathFixture(fullfile(fileparts(fileparts( ...
+                mfilename('fullpath'))), 'trx_examples', 'targeting', 'frequency-hopping')));
         end
 
         function uri = emuContext(testCase, xmlName, old, new)
@@ -1326,6 +1337,58 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             testCase.verifyEqual(d, testCase.ramp(1024 + (0:1023)));
             rx.release();
             testCase.verifyEqual(iio.internal.handle_count(), 0);
+        end
+
+        function frequencyHopperAttributes(testCase)
+            % FrequencyHopper of the frequency-hopping targeting example.
+            % hopper.xml has dwell_samples 100 and the four other
+            % attributes at 0, so each value below was written by setup.
+            testCase.useFrequencyHopperExample();
+            h = FrequencyHopper('uri', testCase.emuContext('hopper.xml', '', ''));
+            h.DwellSamples = 20000;
+            h.ManualProfileIndex = 7;
+            h.ManualProfileEnable = true;
+            h.HoppingEnable = true;
+            [d, v] = h();
+            testCase.verifyEqual(d, 0);
+            testCase.verifyEqual(v, false);
+            testCase.verifyEqual(h.getDeviceAttributeRAW('dwell_samples', 16), '20000');
+            testCase.verifyEqual(h.getDeviceAttributeRAW('manual_profile_indx', 16), '7');
+            testCase.verifyEqual(h.getDeviceAttributeRAW('manual_profile_enable', 16), '1');
+            testCase.verifyEqual(h.getDeviceAttributeRAW('hopping_enable', 16), '1');
+            testCase.verifyEqual(h.getDeviceAttributeRAW('forced_enable', 16), '1');
+            % tunable after setup; 0 and 2^31 are what the driver takes
+            h.DwellSamples = 2^31;
+            testCase.verifyEqual(h.getDeviceAttributeRAW('dwell_samples', 16), '2147483648');
+            h.ManualProfileIndex = 0;
+            testCase.verifyEqual(h.getDeviceAttributeRAW('manual_profile_indx', 16), '0');
+            h.HoppingEnable = false;
+            testCase.verifyEqual(h.getDeviceAttributeRAW('hopping_enable', 16), '0');
+            h.ForcedEnabled = false;
+            testCase.verifyEqual(h.getDeviceAttributeRAW('forced_enable', 16), '0');
+            h.ManualProfileEnable = false;
+            testCase.verifyEqual(h.getDeviceAttributeRAW('manual_profile_enable', 16), '0');
+            h.release();
+            testCase.verifyEqual(iio.internal.handle_count(), 0);
+            % released: a property is set without a device to write to
+            h.DwellSamples = 512;
+            testCase.verifyEqual(h.DwellSamples, 512);
+            testCase.verifyEqual(iio.internal.handle_count(), 0);
+        end
+
+        function frequencyHopperLimits(testCase)
+            % The limits of the driver (hopper.patch): dwell_samples up to
+            % 2^31, manual_profile_indx from 0 to 7
+            testCase.useFrequencyHopperExample();
+            h = FrequencyHopper();
+            h.ManualProfileIndex = 0;
+            testCase.verifyEqual(h.ManualProfileIndex, 0);
+            testCase.verifyError(@() set(h, 'ManualProfileIndex', 8), ?MException);
+            testCase.verifyError(@() set(h, 'ManualProfileIndex', -1), ?MException);
+            testCase.verifyError(@() set(h, 'DwellSamples', 2^31 + 1), ?MException);
+            testCase.verifyError(@() set(h, 'DwellSamples', 0), ?MException);
+            testCase.verifyEqual(h.DwellSamples, 1024);
+            testCase.verifyEqual(h.ManualProfileIndex, 0);
         end
 
         function adrv9009Profile(testCase)
