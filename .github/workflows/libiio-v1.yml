@@ -10,7 +10,7 @@ name: libiio v1 bindings
 
 on:
   push:
-    branches: [master, feat/libiio-v1-bindings]
+    branches: [main, feat/libiio-v1-bindings]
   # Only pull requests that can break the port: an unrelated one does not
   # depend on the outside repository of the bindings
   pull_request:

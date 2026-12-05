@@ -1,63 +1,63 @@
-classdef (Abstract, Hidden = true) Base < adi.AD9361.Base    
-    
-    %adi.FMComms5.Base Class
+classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
+
+    % adi.FMComms5.Base Class
     %   This class contains shared parameters and methods between TX and RX
     %   classes
     properties (Abstract)
-        %CenterFrequencyChipB Center Frequency
+        % CenterFrequencyChipB Center Frequency
         %   RF center frequency, specified in Hz as a scalar. The
         %   default is 2.4e9.  This property is tunable.
         CenterFrequencyChipB
-        %RFBandwidthChipB RF Bandwidth
+        % RFBandwidthChipB RF Bandwidth
         %   RF Bandwidth of front-end analog filter in Hz, specified as a
         %   scalar from 200 kHz to 56 MHz.
         RFBandwidthChipB
     end
-    
-    properties(Nontunable, Hidden)
+
+    properties (Nontunable, Hidden)
         iioDevPHYChipB
     end
-    
+
     properties (Hidden, Access = protected)
         % False while setupInit sets the rate: it runs the multichip
         % sync itself, after the RF ports are selected
-        SyncAfterRate = true;
+        SyncAfterRate = true
     end
-    
+
     methods (Hidden, Access = {?handle})
-        
+
         function status = configureChanBuffers(obj)
             % The second AD9361 is looked up at every setup, with
             % SkipInit too: the set methods of its properties write to it
             setupChipB(obj);
             status = configureChanBuffers@adi.AD9361.Base(obj);
         end
-        
+
     end
-    
+
     %% API Functions
     methods (Hidden, Access = protected)
-        
+
         function icon = getIconImpl(obj)
-            icon = sprintf(['FMComms5 ',obj.Type]);
+            icon = sprintf(['FMComms5 ', obj.Type]);
         end
-        
+
         function writeFilterFileFMComms5ChipB(obj)
             fir_data_file = obj.CustomFilterFileName;
             fir_data_str = fileread(fir_data_file);
-            obj.setAttributeRAW('voltage0','filter_fir_en','0',false,obj.iioDevPHYChipB);
-            obj.setAttributeRAW('voltage0','filter_fir_en','0',true,obj.iioDevPHYChipB);
-            obj.setDeviceAttributeRAW('filter_fir_config',fir_data_str,obj.iioDevPHYChipB);
-            obj.setAttributeRAW('voltage0','filter_fir_en','1',true,obj.iioDevPHYChipB);
-            obj.setAttributeRAW('voltage0','filter_fir_en','1',false,obj.iioDevPHYChipB);
+            obj.setAttributeRAW('voltage0', 'filter_fir_en', '0', false, obj.iioDevPHYChipB);
+            obj.setAttributeRAW('voltage0', 'filter_fir_en', '0', true, obj.iioDevPHYChipB);
+            obj.setDeviceAttributeRAW('filter_fir_config', fir_data_str, obj.iioDevPHYChipB);
+            obj.setAttributeRAW('voltage0', 'filter_fir_en', '1', true, obj.iioDevPHYChipB);
+            obj.setAttributeRAW('voltage0', 'filter_fir_en', '1', false, obj.iioDevPHYChipB);
         end
-        
+
         function setupChipB(obj)
             % Device handle of the second AD9361. The first one is
             % looked up by setupLibad9361 of adi.AD9361.Base.
-            obj.iioDevPHYChipB = getDev(obj,'ad9361-phy-B');
+            obj.iioDevPHYChipB = getDev(obj, 'ad9361-phy-B');
         end
-        
+
         function setBBRate(obj, rate)
             % SamplingRate is one property for the two AD9361: at setup
             % and on a change after setup the rate goes to both. A
@@ -70,21 +70,21 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
                 multichipSync(obj, 3);
             end
         end
-        
+
         function syncAfterRateAgain(obj)
             % Also when the rate is refused at setup
             obj.SyncAfterRate = true;
         end
-        
+
         function setBBRateChipB(obj, rate)
             % setBBRate of adi.AD9361.Base for the second AD9361:
             % ad9361_set_bb_rate of libad9361-iio. A step that fails is
             % an error.
             status = ad9361SetBBRate(obj, obj.iioDevPHYChipB, rate);
             cstatus(obj, status, sprintf( ...
-                'ad9361_set_bb_rate failed on ad9361-phy-B for a sampling rate of %d', rate));
+                                         'ad9361_set_bb_rate failed on ad9361-phy-B for a sampling rate of %d', rate));
         end
-        
+
         function multichipSync(obj, flags)
             % Synchronise the two AD9361: ad9361_fmcomms5_multichip_sync
             % of libad9361-iio. A device that is missing is an error (the
@@ -92,7 +92,7 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
             status = ad9361FMComms5MultichipSync(obj, flags);
             cstatus(obj, status, 'ad9361_fmcomms5_multichip_sync failed');
         end
-        
+
         function status = ad9361FMComms5MultichipSync(obj, flags)
             % ad9361_fmcomms5_multichip_sync of libad9361-iio
             % (ad9361_multichip_sync.c): ad9361-phy is the master and
@@ -105,7 +105,7 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
             end
             status = ad9361MultichipSync(obj, master, {slave}, flags);
         end
-        
+
         function status = ad9361MultichipSync(obj, master, slaves, flags)
             % ad9361_multichip_sync of libad9361-iio
             % (ad9361_multichip_sync.c) on the libiio v1 bindings: the
@@ -125,12 +125,12 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
             maxSyncDevs = 4;
             numSlaves = numel(slaves);
             mcsIsDebugAttr = isempty(master.find_attr('multichip_sync'));
-            
+
             if numSlaves >= maxSyncDevs || numSlaves < 1
                 status = -22;   % EINVAL
                 return
             end
-            
+
             if bitand(flags, 2) ~= 0    % CHECK_SAMPLE_RATES
                 txSampleMaster = iio_device_find_channel(obj, master, 'voltage0', true);
                 [stsMaster, masterFreq] = iio_channel_attr_read_longlong(obj, txSampleMaster, 'sampling_frequency');
@@ -146,7 +146,7 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
                     end
                 end
             end
-            
+
             if bitand(flags, 1) ~= 0    % FIXUP_INTERFACE_TIMING
                 [sts6, reg6] = iio_device_reg_read(obj, master, 6);
                 [sts7, reg7] = iio_device_reg_read(obj, master, 7);
@@ -159,7 +159,7 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
                     end
                 end
             end
-            
+
             % Move the parts into ALERT for MCS
             ensmMode = cell(1, numSlaves + 1);
             ensmRead = zeros(1, numSlaves + 1);
@@ -169,7 +169,7 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
                 [ensmRead(i + 1), ensmMode{i + 1}] = iio_device_attr_read(obj, slaves{i}, 'ensm_mode', 80);
                 iio_device_attr_write(obj, slaves{i}, 'ensm_mode', 'alert');
             end
-            
+
             for step = 0:5
                 for i = 1:numSlaves
                     if mcsIsDebugAttr
@@ -186,7 +186,7 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
                 end
                 pause(0.001);
             end
-            
+
             if ensmRead(1) >= 0
                 iio_device_attr_write(obj, master, 'ensm_mode', ensmMode{1});
             end
@@ -197,7 +197,6 @@ classdef (Abstract, Hidden = true) Base < adi.AD9361.Base
             end
             status = 0;
         end
-        
+
     end
 end
-
