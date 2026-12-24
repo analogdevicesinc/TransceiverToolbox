@@ -1,0 +1,28 @@
+{
+  "channels": [
+    0,
+    1
+  ],
+  "samples": 4096,
+  "sample_rate": 3840000,
+  "rx_lo": 2400000000,
+  "rx_rf_bandwidth": 4000000,
+  "gain_control_mode_chan0": "slow_attack",
+  "loopback": 0,
+  "notes": "loopback off, slow_attack AGC on both receivers, no cabling: bench noise and pickup",
+  "raw_sha256": "1895087af1729d09d03958aca2f682d4d45a0ca3f280f9d0a71c509404a38c39",
+  "per_column_min_max": [
+    [
+      -83,
+      80,
+      -97,
+      76
+    ],
+    [
+      -325,
+      807,
+      -297,
+      1427
+    ]
+  ]
+}

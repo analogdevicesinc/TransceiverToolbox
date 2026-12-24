@@ -1,0 +1,21 @@
+{
+  "channels": [
+    0
+  ],
+  "samples": 4096,
+  "sample_rate": 3840000,
+  "rx_lo": 2400000000,
+  "rx_rf_bandwidth": 4000000,
+  "gain_control_mode_chan0": "slow_attack",
+  "loopback": 1,
+  "notes": "AD9361 digital loopback (loopback=1), DDS single tone 240 kHz scale 0.5 on TX1",
+  "raw_sha256": "cf50a585b32429fb0d06f3e9bede887d4de3026a2295624f15933a7d645450e2",
+  "per_column_min_max": [
+    [
+      -1023,
+      1023,
+      -1023,
+      1023
+    ]
+  ]
+}

@@ -151,6 +151,10 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             'fmcomms5_f1_r3000000', {{'fmcomms5', 1, 3000000}}, ...
             'fmcomms5_f0_r0', {{'fmcomms5', 0, 0}}, ...
             'fmcomms5debug_f3_r0', {{'fmcomms5debug', 3, 0}});
+        % folder of test/emu/replay, EnabledChannels of the capture
+        boardCapture = struct( ...
+            'loopback_tone_1ch', {{'loopback_tone_1ch', 1}}, ...
+            'adc_2ch', {{'adc_2ch', [1 2]}});
     end
 
     properties
@@ -297,6 +301,26 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             % modulo the length of the file) of the receive data file
             k = mod(k(:), IIOv1EmuTests.RampPairs);
             d = complex(k - 2048, 2047 - k);
+        end
+
+        function folder = replayFolder(name)
+            % Folder of a board capture in test/emu/replay
+            folder = fullfile(fileparts(mfilename('fullpath')), 'emu', 'replay', name);
+            assert(isfolder(folder), 'IIOv1EmuTests:noCapture', 'Missing %s', folder);
+        end
+
+        function a = pyadiOutput(name, columns)
+            % Complex double matrix, one column for each I/Q pair:
+            % pyadi_rx.bin of a capture, what rx() of pyadi-iio returned for
+            % the bytes of the capture. The file holds column after column,
+            % I then Q of each sample, int16.
+            name = fullfile(IIOv1EmuTests.replayFolder(name), 'pyadi_rx.bin');
+            fid = fopen(name, 'r');
+            assert(fid >= 0, 'IIOv1EmuTests:noCapture', 'Cannot read %s', name);
+            v = fread(fid, Inf, 'int16=>double', 0, 'ieee-le');
+            fclose(fid);
+            v = permute(reshape(v, 2, [], columns), [2 3 1]);
+            a = complex(v(:, :, 1), v(:, :, 2));
         end
 
         function a = txFrame(add)
@@ -464,6 +488,48 @@ classdef IIOv1EmuTests < matlab.unittest.TestCase
             testCase.verifySize(d, [1024 1]);
             testCase.verifyEqual(d, testCase.ramp(0:1023));
             rx.release();
+        end
+
+        function rxReplayOfBoardCapture(testCase, boardCapture)
+            % The bytes of one buffer that pyadi-iio read from an
+            % ADRV9361-Z7035, and what its rx() returned for them (see
+            % test/emu/replay/README.md): the receiver returns the same
+            % values from the same bytes. The file is one frame long, so
+            % the second frame is the same again.
+            want = testCase.pyadiOutput(boardCapture{1}, numel(boardCapture{2}));
+            testCase.assertSize(want, [4096 numel(boardCapture{2})]);
+            uri = testCase.emuContext('fmcomms2-3.xml', '', '');
+            copyfile(fullfile(testCase.replayFolder(boardCapture{1}), [testCase.RxDevice '_buf0.bin']), ...
+                testCase.Folder);
+            rx = adi.AD9361.Rx('uri', uri);
+            rx.SamplesPerFrame = 4096;
+            rx.EnabledChannels = boardCapture{2};
+            for f = 0:1
+                [d, v] = rx();
+                msg = sprintf('frame %d', f);
+                testCase.verifyEqual(v, true, msg);
+                testCase.verifyClass(d, 'double', msg);
+                testCase.verifyEqual(d, want, msg);
+            end
+            rx.release();
+        end
+
+        function rxReplayToneIsAtPlus240kHz(testCase)
+            % The capture loopback_tone_1ch is a tone of +240 kHz at
+            % 3.84 MS/s, through the digital loopback of the AD9361: bin
+            % 256 of 4096. With I and Q exchanged it would be bin 3840.
+            % This does not rest on pyadi-iio.
+            uri = testCase.emuContext('fmcomms2-3.xml', '', '');
+            copyfile(fullfile(testCase.replayFolder('loopback_tone_1ch'), [testCase.RxDevice '_buf0.bin']), ...
+                testCase.Folder);
+            rx = adi.AD9361.Rx('uri', uri);
+            rx.SamplesPerFrame = 4096;
+            d = rx();
+            rx.release();
+            testCase.verifyEqual(max(abs(real(d))), 1023);
+            testCase.verifyEqual(max(abs(imag(d))), 1023);
+            [~, k] = max(abs(fft(d)));
+            testCase.verifyEqual(k - 1, 256);
         end
 
         function rxChannelTheBoardDoesNotHave(testCase)
